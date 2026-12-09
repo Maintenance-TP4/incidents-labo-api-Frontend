@@ -73,8 +73,8 @@ jobs:
           path: dist/
 
       - name: Construire image Docker
-        run: docker build -t labfix-frontend:ci .
-      
+        run: docker build --pull --no-cache -t labfix-frontend:ci .
+
       - name: Analyser les vulnerabilites avec Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
