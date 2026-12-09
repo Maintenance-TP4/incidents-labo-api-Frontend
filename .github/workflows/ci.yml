@@ -1,0 +1,59 @@
+
+name: CI Frontend
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'release/**'
+      - 'hotfix/**'
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v5
+
+      - name: Configurer Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Installer les dependances
+        run: npm ci
+
+      - name: Verifier la qualite du code
+        run: npm run lint
+
+      - name: Executer les tests et la couverture
+        run: npm run test:coverage
+
+      - name: Compiler le frontend
+        run: npm run build
+
+      - name: Publier le rapport de couverture
+        uses: actions/upload-artifact@v5
+        with:
+          name: couverture-frontend
+          path: coverage/
+
+      - name: Publier le frontend compile
+        uses: actions/upload-artifact@v5
+        with:
+          name: frontend-dist
+          path: dist/
