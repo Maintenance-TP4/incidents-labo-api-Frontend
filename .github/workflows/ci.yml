@@ -29,6 +29,8 @@ jobs:
     steps:
       - name: Recuperer le code
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Configurer Node.js
         uses: actions/setup-node@v5
@@ -47,6 +49,13 @@ jobs:
 
       - name: Compiler le frontend
         run: npm run build
+        
+      - name: Analyser le code avec SonarCloud
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
 
       - name: Publier le rapport de couverture
         uses: actions/upload-artifact@v5
