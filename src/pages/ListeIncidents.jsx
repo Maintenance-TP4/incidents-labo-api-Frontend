@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import Chargement, { MessageErreur } from '../components/EtatsAffichage';
 import './listes.css';
-import { FILTRES_INITIAUX, filtrerIncidents, periodeInvalide } from './filtresIncidents';
+import { FILTRES_INITIAUX, parametresFiltres, periodeInvalide } from './filtresIncidents';
 
 const LIBELLES_STATUTS = {
   OUVERT: 'Ouvert', ASSIGNE: 'Assigné', EN_COURS: 'En cours', RESOLU: 'Résolu', FERME: 'Fermé',
@@ -13,17 +13,16 @@ const LIBELLES_PRIORITES = { HAUTE: 'Haute', MOYENNE: 'Moyenne', BASSE: 'Basse' 
 export default function ListeIncidents() {
   const [incidents, setIncidents] = useState(null);
   const [erreur, setErreur] = useState(null);
-  const [locaux, setLocaux] = useState([]);
+  const [locaux, setLocaux] = useState(null);
   const [locauxParPoste, setLocauxParPoste] = useState(new Map());
   const [filtres, setFiltres] = useState(FILTRES_INITIAUX);
+  const [reponse, setReponse] = useState(null);
 
   useEffect(() => {
     let actif = true;
     async function charger() {
       try {
-        const [incidentsCharges, locauxCharges] = await Promise.all([
-          api.listerIncidents(), api.listerLocaux(),
-        ]);
+        const locauxCharges = await api.listerLocaux();
         const postesParLocal = await Promise.all(
           locauxCharges.map((local) => api.listerPostes(local.id)),
         );
@@ -36,7 +35,6 @@ export default function ListeIncidents() {
         if (actif) {
           setLocaux(locauxCharges);
           setLocauxParPoste(correspondances);
-          setIncidents(incidentsCharges);
         }
       } catch (e) {
         if (actif) setErreur(e.message);
@@ -46,11 +44,31 @@ export default function ListeIncidents() {
     return () => { actif = false; };
   }, []);
 
-  const incidentsFiltres = useMemo(
-    () => filtrerIncidents(incidents ?? [], filtres, locauxParPoste),
-    [incidents, filtres, locauxParPoste],
-  );
+  const parametres = useMemo(() => parametresFiltres(filtres), [filtres]);
   const datesInvalides = periodeInvalide(filtres);
+
+  useEffect(() => {
+    if (datesInvalides) return;
+    let actif = true;
+    api.listerIncidents(parametres)
+      .then((donnees) => {
+        if (!actif) return;
+        // Les indicateurs représentent tous les incidents, pas seulement le résultat filtré.
+        if (Object.keys(parametres).length === 0) setIncidents(donnees);
+        setReponse({ parametres, incidents: donnees });
+      })
+      .catch((e) => {
+        if (actif) setReponse({ parametres, erreur: e.message });
+      });
+    return () => { actif = false; };
+  }, [parametres, datesInvalides]);
+
+  // Ignore les résultats des requêtes précédentes quand les critères changent.
+  const reponseCourante = reponse?.parametres === parametres ? reponse : null;
+  const incidentsFiltres = reponseCourante?.incidents ?? [];
+  const erreurFiltres = reponseCourante?.erreur;
+  const chargementFiltres = !datesInvalides && !reponseCourante;
+  const erreurInitiale = erreur || (!incidents && erreurFiltres);
 
   function modifierFiltre(nom, valeur) {
     setFiltres((precedents) => ({ ...precedents, [nom]: valeur }));
@@ -66,7 +84,7 @@ export default function ListeIncidents() {
         </div>
         <Link className="bouton bouton--principal" to="/incidents/nouveau">+ Signaler un incident</Link>
       </div>
-      {erreur ? <MessageErreur message={erreur} /> : !incidents ? <Chargement /> : (
+      {erreurInitiale ? <MessageErreur message={erreurInitiale} /> : !incidents || !locaux ? <Chargement /> : (
         <>
           <div className="grille-indicateurs">
             <div className="indicateur-liste"><span>Total des incidents</span><strong>{incidents.length}</strong></div>
@@ -111,9 +129,11 @@ export default function ListeIncidents() {
           {datesInvalides && <MessageErreur message="La date de début doit précéder ou être égale à la date de fin." />}
           <div className="bandeau-liste">
             <h2>Liste des incidents</h2>
-            <span className="badge" aria-live="polite">{incidentsFiltres.length} résultat(s)</span>
+            <span className="badge" aria-live="polite">{chargementFiltres ? 'Recherche…' : datesInvalides || erreurFiltres ? '—' : `${incidentsFiltres.length} résultat(s)`}</span>
           </div>
-          {datesInvalides ? null : incidentsFiltres.length === 0 ? (
+          {datesInvalides ? null : erreurFiltres ? (
+            <MessageErreur message={erreurFiltres} />
+          ) : chargementFiltres ? <Chargement /> : incidentsFiltres.length === 0 ? (
             <p className="etat-info">Aucun incident ne correspond aux filtres sélectionnés.</p>
           ) : (
             <div className="tableau-conteneur">
