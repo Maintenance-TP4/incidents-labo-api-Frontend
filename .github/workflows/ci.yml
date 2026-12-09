@@ -97,7 +97,9 @@ jobs:
         if: failure()
         run: |
           docker ps -a
-          docker logs labfix-test
+          if docker container inspect labfix-test > /dev/null 2>&1; then
+            docker logs labfix-test
+          fi
 
       - name: Supprimer le conteneur de test
         if: always()
