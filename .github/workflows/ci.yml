@@ -60,22 +60,35 @@ jobs:
 
   build-docker:
     needs: build-and-test
-    runs-on: ubuntu-latest  
+    runs-on: ubuntu-latest
+
     steps:
       - name: Recuperer le code
-        uses: actions/checkout@v5  
+        uses: actions/checkout@v5
+
       - name: Recuperer le frontend compile
         uses: actions/download-artifact@v5
         with:
           name: frontend-dist
-          path: dist/  
+          path: dist/
+
       - name: Construire image Docker
-        run: docker build -t labfix-frontend:ci .  
+        run: docker build -t labfix-frontend:ci .
+
       - name: Tester le conteneur
         run: |
-          docker run -d --name labfix-test -p 3000:80 labfix-frontend:ci  
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:3000/
-          curl --fail http://localhost:3000/incidents  
+          docker run -d --name labfix-test -p 3000:80 labfix-frontend:ci
+
+          curl --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:3000/
+
+          curl --fail http://127.0.0.1:3000/incidents
+
+      - name: Afficher les logs en cas erreur
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs labfix-test
+
       - name: Supprimer le conteneur de test
         if: always()
         run: docker rm -f labfix-test
