@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import Chargement, { MessageErreur } from '../components/EtatsAffichage';
 import './listes.css';
+import { FILTRES_INITIAUX, filtrerIncidents, periodeInvalide } from './filtresIncidents';
 
 const LIBELLES_STATUTS = {
   OUVERT: 'Ouvert', ASSIGNE: 'Assigné', EN_COURS: 'En cours', RESOLU: 'Résolu', FERME: 'Fermé',
@@ -12,25 +13,48 @@ const LIBELLES_PRIORITES = { HAUTE: 'Haute', MOYENNE: 'Moyenne', BASSE: 'Basse' 
 export default function ListeIncidents() {
   const [incidents, setIncidents] = useState(null);
   const [erreur, setErreur] = useState(null);
-  const [filtreStatut, setFiltreStatut] = useState('TOUS');
-  const [filtrePriorite, setFiltrePriorite] = useState('TOUTES');
+  const [locaux, setLocaux] = useState([]);
+  const [locauxParPoste, setLocauxParPoste] = useState(new Map());
+  const [filtres, setFiltres] = useState(FILTRES_INITIAUX);
 
   useEffect(() => {
     let actif = true;
-    api.listerIncidents()
-      .then((donnees) => { if (actif) setIncidents(donnees); })
-      .catch((e) => { if (actif) setErreur(e.message); });
+    async function charger() {
+      try {
+        const [incidentsCharges, locauxCharges] = await Promise.all([
+          api.listerIncidents(), api.listerLocaux(),
+        ]);
+        const postesParLocal = await Promise.all(
+          locauxCharges.map((local) => api.listerPostes(local.id)),
+        );
+        const correspondances = new Map();
+        locauxCharges.forEach((local, index) => {
+          postesParLocal[index].forEach((poste) => {
+            correspondances.set(String(poste.id), local);
+          });
+        });
+        if (actif) {
+          setLocaux(locauxCharges);
+          setLocauxParPoste(correspondances);
+          setIncidents(incidentsCharges);
+        }
+      } catch (e) {
+        if (actif) setErreur(e.message);
+      }
+    }
+    charger();
     return () => { actif = false; };
   }, []);
 
-  const incidentsFiltres = useMemo(() => {
-    if (!incidents) return [];
-    return incidents.filter((incident) => {
-      const okStatut = filtreStatut === 'TOUS' || incident.statut === filtreStatut;
-      const okPriorite = filtrePriorite === 'TOUTES' || incident.priorite === filtrePriorite;
-      return okStatut && okPriorite;
-    });
-  }, [incidents, filtreStatut, filtrePriorite]);
+  const incidentsFiltres = useMemo(
+    () => filtrerIncidents(incidents ?? [], filtres, locauxParPoste),
+    [incidents, filtres, locauxParPoste],
+  );
+  const datesInvalides = periodeInvalide(filtres);
+
+  function modifierFiltre(nom, valeur) {
+    setFiltres((precedents) => ({ ...precedents, [nom]: valeur }));
+  }
 
   return (
     <section>
@@ -50,34 +74,58 @@ export default function ListeIncidents() {
             <div className="indicateur-liste indicateur-liste--succes"><span>Résolus ou fermés</span><strong>{incidents.filter((i) => i.statut === 'RESOLU' || i.statut === 'FERME').length}</strong></div>
           </div>
           <div className="barre-filtres">
+            <label>Recherche
+              <input type="search" placeholder="Description de l’incident"
+                value={filtres.recherche} onChange={(e) => modifierFiltre('recherche', e.target.value)} />
+            </label>
+            <label>Local
+              <select value={filtres.local} onChange={(e) => modifierFiltre('local', e.target.value)}>
+                <option value="">Tous les locaux</option>
+                {locaux.map((local) => <option key={local.id} value={local.id}>{local.nom}</option>)}
+              </select>
+            </label>
             <label>Statut
-              <select value={filtreStatut} onChange={(e) => setFiltreStatut(e.target.value)}>
+              <select value={filtres.statut} onChange={(e) => modifierFiltre('statut', e.target.value)}>
                 <option value="TOUS">Tous</option>
                 {Object.entries(LIBELLES_STATUTS).map(([valeur, libelle]) => <option key={valeur} value={valeur}>{libelle}</option>)}
               </select>
             </label>
             <label>Priorité
-              <select value={filtrePriorite} onChange={(e) => setFiltrePriorite(e.target.value)}>
+              <select value={filtres.priorite} onChange={(e) => modifierFiltre('priorite', e.target.value)}>
                 <option value="TOUTES">Toutes</option>
                 {Object.entries(LIBELLES_PRIORITES).map(([valeur, libelle]) => <option key={valeur} value={valeur}>{libelle}</option>)}
               </select>
             </label>
+            <label>Date de début
+              <input type="date" value={filtres.dateDebut}
+                onChange={(e) => modifierFiltre('dateDebut', e.target.value)} />
+            </label>
+            <label>Date de fin
+              <input type="date" value={filtres.dateFin}
+                onChange={(e) => modifierFiltre('dateFin', e.target.value)} />
+            </label>
+            <button type="button" className="bouton" onClick={() => setFiltres(FILTRES_INITIAUX)}>
+              Réinitialiser
+            </button>
           </div>
+          {datesInvalides && <MessageErreur message="La date de début doit précéder ou être égale à la date de fin." />}
           <div className="bandeau-liste">
             <h2>Liste des incidents</h2>
             <span className="badge" aria-live="polite">{incidentsFiltres.length} résultat(s)</span>
           </div>
-          {incidentsFiltres.length === 0 ? (
+          {datesInvalides ? null : incidentsFiltres.length === 0 ? (
             <p className="etat-info">Aucun incident ne correspond aux filtres sélectionnés.</p>
           ) : (
             <div className="tableau-conteneur">
               <table className="tableau-incidents">
-                <thead><tr><th scope="col">Nº</th><th scope="col">Description</th><th scope="col">Priorité</th><th scope="col">Statut</th><th scope="col">Détail</th></tr></thead>
+                <thead><tr><th scope="col">Nº</th><th scope="col">Description</th><th scope="col">Local</th><th scope="col">Date</th><th scope="col">Priorité</th><th scope="col">Statut</th><th scope="col">Détail</th></tr></thead>
                 <tbody>
                   {incidentsFiltres.map((incident) => (
                     <tr key={incident.id}>
                       <td>#{incident.id}</td>
                       <td><Link className="lien-incident" to={`/incidents/${incident.id}`}>{incident.description}</Link></td>
+                      <td>{locauxParPoste.get(String(incident.posteId))?.nom ?? '—'}</td>
+                      <td>{incident.dateSignalement?.slice(0, 10) || '—'}</td>
                       <td><span className={`badge badge--priorite-${incident.priorite?.toLowerCase()}`}>{LIBELLES_PRIORITES[incident.priorite] || incident.priorite}</span></td>
                       <td><span className="badge">{LIBELLES_STATUTS[incident.statut] || incident.statut}</span></td>
                       <td><Link className="bouton" to={`/incidents/${incident.id}`} aria-label={`Consulter l’incident ${incident.id}`}>Consulter</Link></td>
