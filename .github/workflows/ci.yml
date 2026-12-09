@@ -9,6 +9,8 @@ on:
       - 'feature/**'
       - 'release/**'
       - 'hotfix/**'
+    tags:
+      - 'v*.*.*'
 
   pull_request:
     branches:
@@ -62,6 +64,10 @@ jobs:
     needs: build-and-test
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: read
+      packages: write
+
     steps:
       - name: Recuperer le code
         uses: actions/checkout@v5
@@ -73,7 +79,10 @@ jobs:
           path: dist/
 
       - name: Construire image Docker
-        run: docker build --pull --no-cache -t labfix-frontend:ci .
+        run: |
+          docker build --pull --no-cache \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            -t labfix-frontend:ci .
 
       - name: Analyser les vulnerabilites avec Trivy
         uses: aquasecurity/trivy-action@v0.36.0
@@ -105,3 +114,56 @@ jobs:
         if: always()
         run: docker rm -f labfix-test
 
+      - name: Definir le nom de image GHCR
+        run: |
+          echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Connexion a GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier image sur main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker tag labfix-frontend:ci "$IMAGE_NAME:sha-$GITHUB_SHA"
+          docker push "$IMAGE_NAME:sha-$GITHUB_SHA"
+
+      - name: Publier image versionnee
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          docker tag labfix-frontend:ci "$IMAGE_NAME:$GITHUB_REF_NAME"
+          docker push "$IMAGE_NAME:$GITHUB_REF_NAME"
+
+  release:
+    needs:
+      - build-and-test
+      - build-docker
+
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Recuperer le frontend compile
+        uses: actions/download-artifact@v5
+        with:
+          name: frontend-dist
+          path: dist/
+
+      - name: Creer archive du frontend
+        run: |
+          cd dist
+          zip -r ../labfix-frontend.zip .
+
+      - name: Creer la release GitHub
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: labfix-frontend.zip
