@@ -17,7 +17,8 @@ Première version stable du frontend LabFix.
 - Ajout d'une navigation latérale.
 - Ajout d'indicateurs pour les postes et les incidents.
 - Configuration de Vitest et Testing Library.
-- Ajout de neuf tests automatisés.
+- Ajout de 32 tests automatisés.
+- Amélioration de la couverture des tests des pages de liste et du client API.
 - Génération du rapport de couverture LCOV.
 - Configuration du pipeline GitHub Actions.
 - Publication des artefacts de compilation et de couverture.
