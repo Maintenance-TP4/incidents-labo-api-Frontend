@@ -74,6 +74,16 @@ jobs:
 
       - name: Construire image Docker
         run: docker build -t labfix-frontend:ci .
+      
+      - name: Analyser les vulnerabilites avec Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: 'labfix-frontend:ci'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
 
       - name: Tester le conteneur
         run: |
@@ -92,3 +102,4 @@ jobs:
       - name: Supprimer le conteneur de test
         if: always()
         run: docker rm -f labfix-test
+
