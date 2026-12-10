@@ -17,6 +17,8 @@ export default function ListeIncidents() {
   const [locauxParPoste, setLocauxParPoste] = useState(new Map());
   const [filtres, setFiltres] = useState(FILTRES_INITIAUX);
   const [reponse, setReponse] = useState(null);
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const [erreurExport, setErreurExport] = useState(null);
 
   useEffect(() => {
     let actif = true;
@@ -74,6 +76,29 @@ export default function ListeIncidents() {
     setFiltres((precedents) => ({ ...precedents, [nom]: valeur }));
   }
 
+  async function exporterCsv() {
+    setExportEnCours(true);
+    setErreurExport(null);
+    try {
+      const fichier = await api.exporterIncidents(parametres);
+      const lien = document.createElement('a');
+      const url = URL.createObjectURL(fichier);
+      try {
+        lien.href = url;
+        lien.download = 'incidents.csv';
+        document.body.appendChild(lien);
+        lien.click();
+      } finally {
+        lien.remove();
+        URL.revokeObjectURL(url);
+      }
+    } catch (e) {
+      setErreurExport(e.message || 'Impossible de télécharger le fichier CSV.');
+    } finally {
+      setExportEnCours(false);
+    }
+  }
+
   return (
     <section>
       <div className="entete-page">
@@ -88,7 +113,7 @@ export default function ListeIncidents() {
         <>
           <div className="grille-indicateurs">
             <div className="indicateur-liste"><span>Total des incidents</span><strong>{incidents.length}</strong></div>
-            <div className="indicateur-liste"><span>Ouverts</span><strong>{incidents.filter((i) => i.statut === 'OUVERT').length}</strong></div>
+            <div className="indicateur-liste"><span>Ouverts</span><strong>{incidents.filter((i)=> i.statut === 'OUVERT').length}</strong></div>
             <div className="indicateur-liste indicateur-liste--succes"><span>Résolus ou fermés</span><strong>{incidents.filter((i) => i.statut === 'RESOLU' || i.statut === 'FERME').length}</strong></div>
           </div>
           <div className="barre-filtres">
@@ -129,8 +154,17 @@ export default function ListeIncidents() {
           {datesInvalides && <MessageErreur message="La date de début doit précéder ou être égale à la date de fin." />}
           <div className="bandeau-liste">
             <h2>Liste des incidents</h2>
-            <span className="badge" aria-live="polite">{chargementFiltres ? 'Recherche…' : datesInvalides || erreurFiltres ? '—' : `${incidentsFiltres.length} résultat(s)`}</span>
+            <div className="actions-liste">
+              <span className="badge" aria-live="polite">{chargementFiltres ? 'Recherche…' : datesInvalides || erreurFiltres ? '—' : `${incidentsFiltres.length} résultat(s)`}</span>
+              <button type="button" className="bouton bouton--principal"
+                onClick={exporterCsv}
+                disabled={exportEnCours || datesInvalides || chargementFiltres || Boolean(erreurFiltres)}
+                aria-busy={exportEnCours}>
+                {exportEnCours ? 'Exportation…' : 'Exporter CSV'}
+              </button>
+            </div>
           </div>
+          {erreurExport && <MessageErreur message={erreurExport} />}
           {datesInvalides ? null : erreurFiltres ? (
             <MessageErreur message={erreurFiltres} />
           ) : chargementFiltres ? <Chargement /> : incidentsFiltres.length === 0 ? (

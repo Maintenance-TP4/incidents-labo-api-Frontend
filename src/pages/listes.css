@@ -26,6 +26,10 @@
 .lien-incident:hover { color: var(--couleur-primaire); text-decoration: underline; }
 @media (max-width: 600px) {
   .grille-indicateurs { grid-template-columns: 1fr; gap: .65rem; }
-  .indicateur-liste { flex-direction: row; align-items: center; justify-content: space-between; }
+  .indicateur-liste { flex-direction: row; align-items: center; justify-content: space-between;}
   .tableau-incidents th, .tableau-incidents td { padding: .7rem; }
 }
+
+/* Actions de la liste des incidents et état du bouton d’export. */
+.actions-liste { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.actions-liste .bouton:disabled { opacity: .55; cursor: not-allowed; }
