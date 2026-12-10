@@ -6,7 +6,9 @@ sont documentées dans ce fichier.
 
 Le projet respecte le versionnage sémantique (SemVer).
 
-## [Non publié]
+## [1.0.0] - 2026-12-09
+
+Première version stable du frontend LabFix.
 
 ### Ajouts
 
@@ -15,13 +17,15 @@ Le projet respecte le versionnage sémantique (SemVer).
 - Ajout d'une navigation latérale.
 - Ajout d'indicateurs pour les postes et les incidents.
 - Configuration de Vitest et Testing Library.
-- Ajout de neuf tests automatisés.
+- Ajout de 32 tests automatisés.
+- Amélioration de la couverture des tests des pages de liste et du client API.
 - Génération du rapport de couverture LCOV.
 - Configuration du pipeline GitHub Actions.
 - Publication des artefacts de compilation et de couverture.
 - Ajout du Dockerfile frontend.
 - Configuration du serveur Nginx.
 - Intégration de l'analyse de sécurité Trivy.
+- Configuration de SonarCloud et du rapport de couverture.
 - Configuration de la publication des images sur GHCR.
 - Configuration de la création automatique des releases GitHub.
 
