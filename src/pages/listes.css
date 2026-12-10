@@ -1,0 +1,31 @@
+/* Présentation des listes LabFix. Les couleurs proviennent de index.css. */
+.rubrique-page { margin: 0 0 .5rem; color: var(--couleur-primaire); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.entete-page .sous-titre { margin-bottom: 0; }
+.bandeau-liste { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: 1.5rem 0 .75rem; }
+.bandeau-liste h2 { margin: 0; font-size: 1.15rem; }
+.carte-local__haut { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1.25rem; }
+.icone-local { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--couleur-fond-info); color: var(--couleur-info); }
+.icone-local svg { width: 24px; height: 24px; }
+.carte-local__action { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--couleur-bordure); color: var(--couleur-primaire); font-weight: 600; font-size: .9rem; }
+.carte-poste--danger { border-left-color: var(--couleur-danger); }
+.grille-indicateurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espacement); margin: 1.5rem 0; }
+.indicateur-liste { display: flex; flex-direction: column; gap: .5rem; padding: 1.1rem; background: var(--couleur-surface); border: 1px solid var(--couleur-bordure); border-radius: var(--rayon-bordure); box-shadow: var(--ombre-carte); }
+.indicateur-liste span { font-size: .85rem; color: var(--couleur-texte-attenue); }
+.indicateur-liste strong { font-size: 2rem; line-height: 1.2; color: var(--couleur-primaire); }
+.indicateur-liste--succes strong { color: var(--couleur-succes); }
+.indicateur-liste--danger strong { color: var(--couleur-danger); }
+.tableau-conteneur { overflow-x: auto; background: var(--couleur-surface); border: 1px solid var(--couleur-bordure); border-radius: var(--rayon-bordure); box-shadow: var(--ombre-carte); }
+.tableau-incidents { width: 100%; border-collapse: collapse; text-align: left; }
+.tableau-incidents th, .tableau-incidents td { padding: .9rem 1rem; vertical-align: middle; border-bottom: 1px solid var(--couleur-bordure); }
+.tableau-incidents th { background: var(--couleur-fond); font-size: .8rem; color: var(--couleur-texte-attenue); }
+.tableau-incidents td { font-size: .9rem; }
+.tableau-incidents tr:last-child td { border-bottom: 0; }
+.tableau-incidents tbody tr:hover { background: var(--couleur-fond); }
+.tableau-incidents td:nth-child(2) { min-width: 175px; overflow-wrap: anywhere; }
+.lien-incident { color: var(--couleur-texte); font-weight: 600; text-decoration: none; }
+.lien-incident:hover { color: var(--couleur-primaire); text-decoration: underline; }
+@media (max-width: 600px) {
+  .grille-indicateurs { grid-template-columns: 1fr; gap: .65rem; }
+  .indicateur-liste { flex-direction: row; align-items: center; justify-content: space-between; }
+  .tableau-incidents th, .tableau-incidents td { padding: .7rem; }
+}

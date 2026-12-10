@@ -1,0 +1,178 @@
+
+name: CI Frontend
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'release/**'
+      - 'hotfix/**'
+    tags:
+      - 'v*.*.*'
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Configurer Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Installer les dependances
+        run: npm ci
+
+      - name: Verifier la qualite du code
+        run: npm run lint
+
+      - name: Executer les tests et la couverture
+        run: npm run test:coverage
+
+      - name: Compiler le frontend
+        run: npm run build
+        
+      - name: Analyser le code avec SonarCloud
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+
+      - name: Publier le rapport de couverture
+        uses: actions/upload-artifact@v5
+        with:
+          name: couverture-frontend
+          path: coverage/
+
+      - name: Publier le frontend compile
+        uses: actions/upload-artifact@v5
+        with:
+          name: frontend-dist
+          path: dist/
+
+  build-docker:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v5
+
+      - name: Recuperer le frontend compile
+        uses: actions/download-artifact@v5
+        with:
+          name: frontend-dist
+          path: dist/
+
+      - name: Construire image Docker
+        run: |
+          docker build --pull --no-cache \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            -t labfix-frontend:ci .
+
+      - name: Analyser les vulnerabilites avec Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: 'labfix-frontend:ci'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Tester le conteneur
+        run: |
+          docker run -d --name labfix-test -p 3000:80 labfix-frontend:ci
+
+          curl --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:3000/
+
+          curl --fail http://127.0.0.1:3000/incidents
+
+      - name: Afficher les logs en cas erreur
+        if: failure()
+        run: |
+          docker ps -a
+          if docker container inspect labfix-test > /dev/null 2>&1; then
+            docker logs labfix-test
+          fi
+
+      - name: Supprimer le conteneur de test
+        if: always()
+        run: docker rm -f labfix-test
+
+      - name: Definir le nom de image GHCR
+        run: |
+          echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Connexion a GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier image sur main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker tag labfix-frontend:ci "$IMAGE_NAME:sha-$GITHUB_SHA"
+          docker push "$IMAGE_NAME:sha-$GITHUB_SHA"
+
+      - name: Publier image versionnee
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          docker tag labfix-frontend:ci "$IMAGE_NAME:$GITHUB_REF_NAME"
+          docker push "$IMAGE_NAME:$GITHUB_REF_NAME"
+
+  release:
+    needs:
+      - build-and-test
+      - build-docker
+
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Recuperer le frontend compile
+        uses: actions/download-artifact@v5
+        with:
+          name: frontend-dist
+          path: dist/
+
+      - name: Creer archive du frontend
+        run: |
+          cd dist
+          zip -r ../labfix-frontend.zip .
+
+      - name: Creer la release GitHub
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: labfix-frontend.zip
