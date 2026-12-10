@@ -1,10 +1,38 @@
-
 # Changelog
 
 Toutes les modifications importantes du frontend LabFix
 sont documentées dans ce fichier.
 
 Le projet respecte le versionnage sémantique (SemVer).
+
+## [Non publié]
+
+Changements intégrés au frontend sur `develop`, prévus pour la version 1.1.0.
+
+### Ajouts
+
+- Recherche des incidents par description.
+- Filtrage avancé par local, statut, priorité et plage de dates.
+- Combinaison et réinitialisation des critères de filtrage.
+- Affichage du nombre d'incidents correspondant aux filtres.
+- Ajout du bouton Exporter CSV dans la liste des incidents.
+- Téléchargement de tous les incidents ou des résultats filtrés via l'API backend.
+- Exportation des en-têtes CSV lorsque la liste filtrée est vide.
+- Ajout de tests automatisés pour le filtrage et l'export CSV.
+
+### Modifications
+
+- Raccordement du filtrage avancé au backend REST.
+- Adaptation du client API pour les paramètres de filtrage et le téléchargement CSV.
+- Adaptation de l'interface et des styles des pages de listes.
+- Conservation des indicateurs globaux lors du filtrage.
+- Gestion des erreurs de téléchargement, prévention des doubles clics et
+  validation des plages de dates pour l'export.
+- Réintégration des améliorations de tests et du versionnage de la release v1.0.0
+  dans develop.
+- Passage de 32 à 55 tests automatisés réussis par rapport au socle v1.0.0.
+- Couverture globale des lignes de 74,38 % lors de la validation de l'export CSV.
+- Mise à jour de la documentation du filtrage, de l'export CSV et du pipeline CI/CD.
 
 ## [1.0.0] - 2026-12-09
 
