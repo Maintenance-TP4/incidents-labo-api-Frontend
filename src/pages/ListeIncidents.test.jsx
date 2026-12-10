@@ -35,6 +35,7 @@ const incidents = [
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function simulerLocaux() {
@@ -157,5 +158,110 @@ describe('ListeIncidents', () => {
     await act(async () => { resoudre([incidents[0]]); });
     expect(screen.queryByText('Ecran noir')).toBeNull();
     expect(screen.getByText('Clavier defectueux')).toBeTruthy();
+  });
+});
+
+// Simule le navigateur sans déclencher un véritable téléchargement dans jsdom.
+function simulerTelechargement() {
+  const creer = vi.fn().mockReturnValue('blob:rapport-test');
+  const liberer = vi.fn();
+  class UrlSimulee extends URL {
+    static createObjectURL = creer;
+    static revokeObjectURL = liberer;
+  }
+  vi.stubGlobal('URL', UrlSimulee);
+  const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+    expect(this.download).toBe('incidents.csv');
+    expect(this.href).toBe('blob:rapport-test');
+    expect(document.body.contains(this)).toBe(true);
+  });
+  return { creer, liberer, clic };
+}
+
+describe('Export CSV depuis la liste des incidents', () => {
+  it('télécharge tous les incidents et libère l’URL temporaire', async () => {
+    afficherListe();
+    const fichier = new Blob(['id;description']);
+    const exporter = vi.spyOn(api, 'exporterIncidents').mockResolvedValue(fichier);
+    const { creer, liberer, clic } = simulerTelechargement();
+    await screen.findByText('Ecran noir');
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter CSV' }));
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(1));
+    expect(exporter).toHaveBeenCalledWith({});
+    expect(creer).toHaveBeenCalledWith(fichier);
+    expect(liberer).toHaveBeenCalledWith('blob:rapport-test');
+    expect(document.querySelector('a[download="incidents.csv"]')).toBeNull();
+  });
+
+  it('exporte uniquement les critères actifs', async () => {
+    const appel = afficherListe();
+    const exporter = vi.spyOn(api, 'exporterIncidents').mockResolvedValue(new Blob());
+    const { clic } = simulerTelechargement();
+    await screen.findByText('Ecran noir');
+    appel.mockResolvedValue([incidents[0]]);
+    changer('Local', '1');
+    await verifierResultat(appel, { localId: '1' }, 'Ecran noir');
+    changer('Priorité', 'HAUTE');
+    await verifierResultat(appel, { localId: '1', priorite: 'HAUTE' }, 'Ecran noir');
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter CSV' }));
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(1));
+    expect(exporter).toHaveBeenCalledWith({ localId: '1', priorite: 'HAUTE' });
+  });
+
+  it('autorise un CSV vide contenant seulement les en-têtes', async () => {
+    const appel = afficherListe();
+    const exporter = vi.spyOn(api, 'exporterIncidents').mockResolvedValue(new Blob(['id;description']));
+    const { clic } = simulerTelechargement();
+    await screen.findByText('Ecran noir');
+    appel.mockResolvedValue([]);
+    changer('Statut', 'FERME');
+    await screen.findByText('Aucun incident ne correspond aux filtres sélectionnés.');
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter CSV' }));
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(1));
+    expect(exporter).toHaveBeenCalledWith({ statut: 'FERME' });
+  });
+
+  it('désactive l’export pendant une requête et évite les doubles clics', async () => {
+    afficherListe();
+    let resoudre;
+    const exporter = vi.spyOn(api, 'exporterIncidents').mockImplementation(
+      () => new Promise((resolve) => { resoudre = resolve; }),
+    );
+    const { clic } = simulerTelechargement();
+    await screen.findByText('Ecran noir');
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter CSV' }));
+    const bouton = screen.getByRole('button', { name: 'Exportation…' });
+    expect(bouton.disabled).toBe(true);
+    fireEvent.click(bouton);
+    expect(exporter).toHaveBeenCalledTimes(1);
+    await act(async () => { resoudre(new Blob()); });
+    expect(clic).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Exporter CSV' }).disabled).toBe(false);
+  });
+
+  it('affiche l’erreur d’export et permet une nouvelle tentative', async () => {
+    afficherListe();
+    const exporter = vi.spyOn(api, 'exporterIncidents').mockRejectedValueOnce(new Error('Export impossible'));
+    exporter.mockResolvedValue(new Blob());
+    const { clic } = simulerTelechargement();
+    await screen.findByText('Ecran noir');
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter CSV' }));
+    await screen.findByText('Export impossible');
+    expect(clic).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter CSV' }));
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Export impossible')).toBeNull();
+  });
+
+  it('désactive l’export pour une période invalide', async () => {
+    afficherListe();
+    const exporter = vi.spyOn(api, 'exporterIncidents').mockResolvedValue(new Blob());
+    await screen.findByText('Ecran noir');
+    changer('Date de début', '2026-12-09');
+    changer('Date de fin', '2026-12-01');
+    const bouton = screen.getByRole('button', { name: 'Exporter CSV' });
+    expect(bouton.disabled).toBe(true);
+    fireEvent.click(bouton);
+    expect(exporter).not.toHaveBeenCalled();
   });
 });

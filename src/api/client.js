@@ -7,7 +7,7 @@ async function traiterReponse(reponse) {
       const corps = await reponse.json();
       message = corps.message || corps.erreur || message;
     } catch {
-      // Le corps n'était pas du JSON, on garde le message par défaut.
+      
     }
     throw new Error(message);
   }
@@ -25,6 +25,18 @@ async function appel(chemin, options = {}) {
   return traiterReponse(reponse);
 }
 
+// Les deux endpoints utilisent les mêmes critères et le même encodage.
+function cheminAvecFiltres(chemin, filtres) {
+  const parametres = new URLSearchParams();
+  Object.entries(filtres).forEach(([nom, valeur]) => {
+    if (valeur !== undefined && valeur !== null && valeur !== '') {
+      parametres.set(nom, String(valeur));
+    }
+  });
+  const query = parametres.toString();
+  return query ? `${chemin}?${query}` : chemin;
+}
+
 export const api = {
   // Locaux
   listerLocaux: () => appel('/locaux'),
@@ -35,15 +47,16 @@ export const api = {
   trouverPoste: (id) => appel(`/postes/${id}`),
 
   // Incidents
-  listerIncidents: (filtres = {}) => {
-    const parametres = new URLSearchParams();
-    Object.entries(filtres).forEach(([nom, valeur]) => {
-      if (valeur !== undefined && valeur !== null && valeur !== '') {
-        parametres.set(nom, String(valeur));
-      }
+  listerIncidents: (filtres = {}) => appel(cheminAvecFiltres('/incidents', filtres)),
+  exporterIncidents: async (filtres = {}) => {
+    const chemin = cheminAvecFiltres('/incidents/export', filtres);
+    const reponse = await fetch(`${BASE_URL}${chemin}`, {
+      headers: { Accept: 'text/csv, application/json' },
     });
-    const query = parametres.toString();
-    return appel(query ? `/incidents?${query}` : '/incidents');
+    if (!reponse.ok) return traiterReponse(reponse);
+    const type = reponse.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if (type !== 'text/csv') throw new Error('Le serveur n’a pas retourné un fichier CSV.');
+    return reponse.blob();
   },
   trouverIncident: (id) => appel(`/incidents/${id}`),
   creerIncident: (donnees) =>
