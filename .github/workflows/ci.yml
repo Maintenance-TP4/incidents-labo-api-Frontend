@@ -28,12 +28,12 @@ jobs:
 
     steps:
       - name: Recuperer le code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
       - name: Configurer Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
           cache: npm
@@ -52,19 +52,19 @@ jobs:
         
       - name: Analyser le code avec SonarCloud
         if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
 
       - name: Publier le rapport de couverture
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: couverture-frontend
           path: coverage/
 
       - name: Publier le frontend compile
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: frontend-dist
           path: dist/
@@ -73,28 +73,39 @@ jobs:
     needs: build-and-test
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+
     permissions:
       contents: read
       packages: write
 
     steps:
       - name: Recuperer le code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Recuperer le frontend compile
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: frontend-dist
           path: dist/
 
+      - name: Configurer QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - name: Configurer Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
       - name: Construire image Docker
         run: |
-          docker build --pull --no-cache \
+          docker buildx build --load --platform linux/${{ matrix.arch }} --pull --no-cache \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
             -t labfix-frontend:ci .
 
       - name: Analyser les vulnerabilites avec Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: 'labfix-frontend:ci'
           format: 'table'
@@ -105,7 +116,7 @@ jobs:
 
       - name: Tester le conteneur
         run: |
-          docker run -d --name labfix-test -p 3000:80 labfix-frontend:ci
+          docker run --platform linux/${{ matrix.arch }} -d --name labfix-test -p 3000:80 labfix-frontend:ci
 
           curl --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:3000/
 
@@ -129,7 +140,7 @@ jobs:
 
       - name: Connexion a GHCR
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -138,19 +149,54 @@ jobs:
       - name: Publier image sur main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          docker tag labfix-frontend:ci "$IMAGE_NAME:sha-$GITHUB_SHA"
-          docker push "$IMAGE_NAME:sha-$GITHUB_SHA"
+          docker tag labfix-frontend:ci "$IMAGE_NAME:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          docker push "$IMAGE_NAME:sha-$GITHUB_SHA-${{ matrix.arch }}"
 
       - name: Publier image versionnee
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: |
-          docker tag labfix-frontend:ci "$IMAGE_NAME:$GITHUB_REF_NAME"
-          docker push "$IMAGE_NAME:$GITHUB_REF_NAME"
+          docker tag labfix-frontend:ci "$IMAGE_NAME:$GITHUB_REF_NAME-${{ matrix.arch }}"
+          docker push "$IMAGE_NAME:$GITHUB_REF_NAME-${{ matrix.arch }}"
+
+  publish-image:
+    needs: build-docker
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Connexion a GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier le manifeste multi-architecture
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="sha-$GITHUB_SHA"
+          fi
+
+          docker buildx imagetools create \
+            --tag "$IMAGE:$TAG" \
+            "$IMAGE:$TAG-amd64" \
+            "$IMAGE:$TAG-arm64"
+
+          docker buildx imagetools inspect "$IMAGE:$TAG"
 
   release:
     needs:
       - build-and-test
       - build-docker
+      - publish-image
 
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
 
@@ -161,7 +207,7 @@ jobs:
 
     steps:
       - name: Recuperer le frontend compile
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: frontend-dist
           path: dist/
@@ -172,7 +218,7 @@ jobs:
           zip -r ../labfix-frontend.zip .
 
       - name: Creer la release GitHub
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           generate_release_notes: true
           files: labfix-frontend.zip
