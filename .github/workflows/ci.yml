@@ -73,6 +73,11 @@ jobs:
     needs: build-and-test
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+
     permissions:
       contents: read
       packages: write
@@ -87,9 +92,15 @@ jobs:
           name: frontend-dist
           path: dist/
 
+      - name: Configurer QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Configurer Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Construire image Docker
         run: |
-          docker build --pull --no-cache \
+          docker buildx build --load --platform linux/${{ matrix.arch }} --pull --no-cache \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
             -t labfix-frontend:ci .
 
@@ -105,7 +116,7 @@ jobs:
 
       - name: Tester le conteneur
         run: |
-          docker run -d --name labfix-test -p 3000:80 labfix-frontend:ci
+          docker run --platform linux/${{ matrix.arch }} -d --name labfix-test -p 3000:80 labfix-frontend:ci
 
           curl --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:3000/
 
@@ -138,19 +149,54 @@ jobs:
       - name: Publier image sur main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          docker tag labfix-frontend:ci "$IMAGE_NAME:sha-$GITHUB_SHA"
-          docker push "$IMAGE_NAME:sha-$GITHUB_SHA"
+          docker tag labfix-frontend:ci "$IMAGE_NAME:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          docker push "$IMAGE_NAME:sha-$GITHUB_SHA-${{ matrix.arch }}"
 
       - name: Publier image versionnee
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: |
-          docker tag labfix-frontend:ci "$IMAGE_NAME:$GITHUB_REF_NAME"
-          docker push "$IMAGE_NAME:$GITHUB_REF_NAME"
+          docker tag labfix-frontend:ci "$IMAGE_NAME:$GITHUB_REF_NAME-${{ matrix.arch }}"
+          docker push "$IMAGE_NAME:$GITHUB_REF_NAME-${{ matrix.arch }}"
+
+  publish-image:
+    needs: build-docker
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Connexion a GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier le manifeste multi-architecture
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="sha-$GITHUB_SHA"
+          fi
+
+          docker buildx imagetools create \
+            --tag "$IMAGE:$TAG" \
+            "$IMAGE:$TAG-amd64" \
+            "$IMAGE:$TAG-arm64"
+
+          docker buildx imagetools inspect "$IMAGE:$TAG"
 
   release:
     needs:
       - build-and-test
       - build-docker
+      - publish-image
 
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
 
