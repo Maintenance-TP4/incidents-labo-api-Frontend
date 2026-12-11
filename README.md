@@ -286,11 +286,11 @@ Oxlint : 0 erreur et 0 avertissement. Compilation : réussie.
 Ces mesures représentent un état de référence du projet en développement,
 et non une garantie de couverture pour les versions futures.
 
-### Validation finale de la version 1.1.0
+### Validation locale de la version 1.2.0
 
 Résultats obtenus le 10 décembre 2026 :
 
-- 75 tests automatisés réussis.
+- 87 tests automatisés réussis.
 - 12 fichiers de tests.
 - Validation du contrat de l'historique des statuts.
 - Validation de l'affichage des transitions sans identifiant.
@@ -432,8 +432,8 @@ et ajouté l'archive compilée `labfix-frontend.zip`.
 
 [Releases du frontend](https://github.com/Maintenance-TP4/incidents-labo-api-Frontend/releases)
 
-La version 1.1.0 est intégrée dans main et déployée sur Azure AKS.
-La publication officielle du tag v1.1.0 est effectuée séparément.
+La version 1.2.0 est destinée à la livraison finale sur Azure AKS.
+La publication officielle du tag v1.2.0 est effectuée séparément.
 
 ## Déploiement Kubernetes
 
@@ -496,7 +496,7 @@ kubectl get service labfix-backend -n 6176721
 
 helm upgrade --install labfix-frontend helm/labfix-frontend \
   --namespace 6176721 \
-  --set image.tag=v1.1.0 \
+  --set image.tag=v1.2.0 \
   --wait --timeout 5m
 ```
 
@@ -651,3 +651,45 @@ en Techniques de l'informatique au Cégep Marie-Victorin.
 Cours : 420-515 — Maintenance logiciel.
 
 Session : Automne 2026.
+
+
+## Statistiques par local — version 1.2.0
+
+La page des postes d'un local affiche désormais trois indicateurs :
+
+- Nombre d'incidents ouverts.
+- Temps moyen de résolution en heures.
+- Poste le plus signalé.
+
+Le composant `StatistiquesLocal.jsx` consomme l'endpoint :
+
+```http
+GET /api/locaux/{id}/statistiques
+```
+
+Le chargement des statistiques est indépendant de celui de
+l'inventaire des postes. Une erreur de statistiques n'empêche
+donc pas la consultation des postes.
+
+Les valeurs indisponibles sont affichées explicitement.
+Le numéro du poste est récupéré depuis l'inventaire existant.
+Les composants et styles de LabFix sont réutilisés.
+
+### Validation automatisée
+
+- 87 tests réussis.
+- 12 nouveaux tests liés aux statistiques.
+- Couverture globale des lignes : 88,81 %.
+- Couverture globale des branches : 87,12 %.
+- Couverture des lignes de StatistiquesLocal.jsx : 100 %.
+- Couverture du client API : 100 %.
+- Lint et compilation Vite réussis.
+
+### Compatibilité et SemVer
+
+Cette fonctionnalité nécessite le backend 1.2.0 pour obtenir
+les deux nouvelles statistiques.
+
+La version frontend 1.2.0 constitue une version mineure :
+elle ajoute une fonctionnalité sans supprimer les fonctionnalités
+existantes de LabFix.

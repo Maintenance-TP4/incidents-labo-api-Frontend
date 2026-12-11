@@ -45,10 +45,39 @@ function transitionValide(transition) {
     && Number.isFinite(Date.parse(transition.dateModification));
 }
 
+function statistiquesValides(statistiques) {
+  if (!statistiques || typeof statistiques !== 'object') {
+    return false;
+  }
+
+  const { incidentsOuverts, tempsMoyenResolutionHeures, postePlusSignaleId } = statistiques;
+
+  return Number.isInteger(incidentsOuverts)
+    && incidentsOuverts >= 0
+    && (tempsMoyenResolutionHeures === null
+      || (Number.isFinite(tempsMoyenResolutionHeures)
+        && tempsMoyenResolutionHeures >= 0))
+    && (postePlusSignaleId === null
+      || (Number.isInteger(postePlusSignaleId)
+        && postePlusSignaleId > 0));
+}
+
 export const api = {
   // Locaux
   listerLocaux: () => appel('/locaux'),
   trouverLocal: (id) => appel(`/locaux/${id}`),
+
+  statistiquesLocal: async (id) => {
+    const statistiques = await appel(
+      `/locaux/${encodeURIComponent(id)}/statistiques`
+    );
+
+    if (!statistiquesValides(statistiques)) {
+      throw new Error('Le format des statistiques est invalide.');
+    }
+
+    return statistiques;
+  },
 
   // Postes
   listerPostes: (localId) => appel(localId ? `/postes?localId=${localId}` : '/postes'),
