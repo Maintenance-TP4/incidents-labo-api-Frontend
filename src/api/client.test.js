@@ -56,6 +56,29 @@ describe('Client API', () => {
     expect(reponse.json).not.toHaveBeenCalled();
   });
 
+  it('lit les transitions de cet incident, de la plus récente à la plus ancienne', async () => {
+    const affectation = { ancienStatut: 'OUVERT', nouveauStatut: 'ASSIGNE', dateChangement: '2026-12-10T12:00:00Z' };
+    const resolution = { ancienStatut: 'EN_COURS', nouveauStatut: 'RESOLU', dateChangement: '2026-12-10T16:00:00Z' };
+    fetchSimule.mockResolvedValue(reponseJson([affectation, resolution]));
+
+    expect(await api.listerHistoriqueStatuts(42)).toEqual([resolution, affectation]);
+    expect(fetchSimule).toHaveBeenCalledWith('/api/incidents/42/historique', {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  it('accepte un historique vide si le serveur répond 204', async () => {
+    fetchSimule.mockResolvedValue(reponseJson(null, 204));
+    expect(await api.listerHistoriqueStatuts(42)).toEqual([]);
+  });
+
+  it('signale une transition dont la date est illisible', async () => {
+    fetchSimule.mockResolvedValue(reponseJson([
+      { ancienStatut: 'OUVERT', nouveauStatut: 'ASSIGNE', dateChangement: 'inconnue' },
+    ]));
+    await expect(api.listerHistoriqueStatuts(42)).rejects.toThrow('format');
+  });
+
   it('utilise le message derreur fourni par le serveur', async () => {
     fetchSimule.mockResolvedValue(reponseJson({ message: 'Incident introuvable' }, 404));
     await expect(api.trouverIncident(999)).rejects.toThrow('Incident introuvable');

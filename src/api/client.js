@@ -37,6 +37,14 @@ function cheminAvecFiltres(chemin, filtres) {
   return query ? `${chemin}?${query}` : chemin;
 }
 
+function transitionValide(transition) {
+  return transition != null
+    && (transition.ancienStatut === null || typeof transition.ancienStatut === 'string')
+    && typeof transition.nouveauStatut === 'string'
+    && typeof transition.dateChangement === 'string'
+    && Number.isFinite(Date.parse(transition.dateChangement));
+}
+
 export const api = {
   // Locaux
   listerLocaux: () => appel('/locaux'),
@@ -59,6 +67,14 @@ export const api = {
     return reponse.blob();
   },
   trouverIncident: (id) => appel(`/incidents/${id}`),
+  listerHistoriqueStatuts: async (id) => {
+    const transitions = await appel(`/incidents/${encodeURIComponent(id)}/historique`);
+    if (transitions === null) return [];
+    if (!Array.isArray(transitions) || !transitions.every(transitionValide)) {
+      throw new Error('Le format des changements de statut reçus est invalide.');
+    }
+    return transitions.toSorted((a, b) => Date.parse(b.dateChangement) - Date.parse(a.dateChangement));
+  },
   creerIncident: (donnees) =>
     appel('/incidents', { method: 'POST', body: JSON.stringify(donnees) }),
   changerStatutIncident: (id, statut) =>
