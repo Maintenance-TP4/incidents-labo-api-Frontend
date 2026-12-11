@@ -10,7 +10,7 @@ const incident = {
   statut: 'ASSIGNE', dateSignalement: '2026-12-10T12:00:00Z',
 };
 const transition = {
-  id: 7, ancienStatut: 'ASSIGNE', nouveauStatut: 'EN_COURS', dateChangement: '2026-12-10T16:30:00Z',
+  id: 7, ancienStatut: 'ASSIGNE', nouveauStatut: 'EN_COURS', dateModification: '2026-12-10T16:30:00Z',
 };
 
 function ouvrirFiche() {
@@ -41,7 +41,7 @@ describe('Historique dans la fiche incident', () => {
     expect(lire).toHaveBeenCalledWith('42');
     expect(within(tableau).getByRole('cell', { name: 'Assigné' })).toBeTruthy();
     expect(within(tableau).getByRole('cell', { name: 'En cours' })).toBeTruthy();
-    expect(tableau.querySelector('time').getAttribute('datetime')).toBe(transition.dateChangement);
+    expect(tableau.querySelector('time').getAttribute('datetime')).toBe(transition.dateModification);
   });
 
   it('relit le journal après le changement et à la réouverture de la fiche', async () => {
