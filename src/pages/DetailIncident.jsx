@@ -1,37 +1,50 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
+import CommentairesIncident from '../components/CommentairesIncident';
 import Chargement, { MessageErreur } from '../components/EtatsAffichage';
-
-const STATUTS = ['OUVERT', 'ASSIGNE', 'EN_COURS', 'RESOLU', 'FERME'];
+import HistoriqueStatuts from '../components/HistoriqueStatuts';
+import { LIBELLES_STATUTS } from '../statutsIncidents';
 
 export default function DetailIncident() {
   const { id } = useParams();
+  return <FicheIncident key={id} id={id} />;
+}
+
+function FicheIncident({ id }) {
   const [incident, setIncident] = useState(null);
   const [poste, setPoste] = useState(null);
   const [erreur, setErreur] = useState(null);
-
-  const charger = useCallback(() => {
-    api
-      .trouverIncident(id)
-      .then((incidentCharge) => {
-        setIncident(incidentCharge);
-        return api.trouverPoste(incidentCharge.posteId);
-      })
-      .then(setPoste)
-      .catch((e) => setErreur(e.message));
-  }, [id]);
+  const [erreurStatut, setErreurStatut] = useState(null);
+  const [modificationEnCours, setModificationEnCours] = useState(false);
 
   useEffect(() => {
-    charger();
-  }, [charger]);
+    let actif = true;
+    async function charger() {
+      try {
+        const incidentCharge = await api.trouverIncident(id);
+        if (!actif) return;
+        setIncident(incidentCharge);
+        const posteCharge = await api.trouverPoste(incidentCharge.posteId);
+        if (actif) setPoste(posteCharge);
+      } catch (e) {
+        if (actif) setErreur(e.message);
+      }
+    }
+    void charger();
+    return () => { actif = false; };
+  }, [id]);
 
   async function changerStatut(nouveauStatut) {
+    setModificationEnCours(true);
+    setErreurStatut(null);
     try {
       const miseAJour = await api.changerStatutIncident(id, nouveauStatut);
-      setIncident(miseAJour);
+      setIncident(miseAJour ?? { ...incident, statut: nouveauStatut });
     } catch (e) {
-      setErreur(e.message);
+      setErreurStatut(e.message);
+    } finally {
+      setModificationEnCours(false);
     }
   }
 
@@ -61,17 +74,28 @@ export default function DetailIncident() {
 
       <div className="actions-statut">
         <p>Changer le statut :</p>
-        {STATUTS.map((statut) => (
+        {Object.keys(LIBELLES_STATUTS).map((statut) => (
           <button
             key={statut}
             className="bouton"
-            disabled={statut === incident.statut}
+            disabled={modificationEnCours || statut === incident.statut}
             onClick={() => changerStatut(statut)}
           >
             {statut}
           </button>
         ))}
       </div>
+      {erreurStatut && <MessageErreur message={erreurStatut} />}
+
+      <section aria-labelledby="titre-historique">
+        <h2 id="titre-historique">Historique des statuts</h2>
+        {/* Quand le statut change, React remonte ce composant et relit le journal du serveur. */}
+        <HistoriqueStatuts key={incident.statut} incidentId={id} />
+      </section>
+      <section aria-labelledby="titre-commentaires">
+        <h2 id="titre-commentaires">Commentaires</h2>
+        <CommentairesIncident key={id} incidentId={id} />
+      </section>
     </section>
   );
 }

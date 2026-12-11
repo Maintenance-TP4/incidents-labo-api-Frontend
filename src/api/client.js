@@ -5,9 +5,9 @@ async function traiterReponse(reponse) {
     let message = `Erreur ${reponse.status}`;
     try {
       const corps = await reponse.json();
-      message = corps.message || message;
+      message = corps.message || corps.erreur || message;
     } catch {
-      // Le corps n'était pas du JSON, on garde le message par défaut.
+      
     }
     throw new Error(message);
   }
@@ -25,6 +25,26 @@ async function appel(chemin, options = {}) {
   return traiterReponse(reponse);
 }
 
+// Les deux endpoints utilisent les mêmes critères et le même encodage.
+function cheminAvecFiltres(chemin, filtres) {
+  const parametres = new URLSearchParams();
+  Object.entries(filtres).forEach(([nom, valeur]) => {
+    if (valeur !== undefined && valeur !== null && valeur !== '') {
+      parametres.set(nom, String(valeur));
+    }
+  });
+  const query = parametres.toString();
+  return query ? `${chemin}?${query}` : chemin;
+}
+
+function transitionValide(transition) {
+  return transition != null
+    && (transition.ancienStatut === null || typeof transition.ancienStatut === 'string')
+    && typeof transition.nouveauStatut === 'string'
+    && typeof transition.dateChangement === 'string'
+    && Number.isFinite(Date.parse(transition.dateChangement));
+}
+
 export const api = {
   // Locaux
   listerLocaux: () => appel('/locaux'),
@@ -35,8 +55,44 @@ export const api = {
   trouverPoste: (id) => appel(`/postes/${id}`),
 
   // Incidents
-  listerIncidents: () => appel('/incidents'),
+  listerIncidents: (filtres = {}) => appel(cheminAvecFiltres('/incidents', filtres)),
+  exporterIncidents: async (filtres = {}) => {
+    const chemin = cheminAvecFiltres('/incidents/export', filtres);
+    const reponse = await fetch(`${BASE_URL}${chemin}`, {
+      headers: { Accept: 'text/csv, application/json' },
+    });
+    if (!reponse.ok) return traiterReponse(reponse);
+    const type = reponse.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if (type !== 'text/csv') throw new Error('Le serveur n’a pas retourné un fichier CSV.');
+    return reponse.blob();
+  },
   trouverIncident: (id) => appel(`/incidents/${id}`),
+  listerCommentaires: async (id) => {
+    const commentaires = await appel(
+      `/incidents/${encodeURIComponent(id)}/commentaires`
+    );
+
+    if (commentaires === null) return [];
+
+    if (!Array.isArray(commentaires)) {
+      throw new Error('Le format des commentaires est invalide.');
+    }
+
+    return commentaires;
+  },
+  ajouterCommentaire: (id, donnees) =>
+    appel(`/incidents/${encodeURIComponent(id)}/commentaires`, {
+      method: 'POST',
+      body: JSON.stringify(donnees),
+    }),
+  listerHistoriqueStatuts: async (id) => {
+    const transitions = await appel(`/incidents/${encodeURIComponent(id)}/historique`);
+    if (transitions === null) return [];
+    if (!Array.isArray(transitions) || !transitions.every(transitionValide)) {
+      throw new Error('Le format des changements de statut reçus est invalide.');
+    }
+    return transitions.toSorted((a, b) => Date.parse(b.dateChangement) - Date.parse(a.dateChangement));
+  },
   creerIncident: (donnees) =>
     appel('/incidents', { method: 'POST', body: JSON.stringify(donnees) }),
   changerStatutIncident: (id, statut) =>

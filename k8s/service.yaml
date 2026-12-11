@@ -1,0 +1,14 @@
+---
+# Source: labfix-frontend/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: labfix-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: labfix-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
