@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
+import CommentairesIncident from '../components/CommentairesIncident';
 import Chargement, { MessageErreur } from '../components/EtatsAffichage';
 import HistoriqueStatuts from '../components/HistoriqueStatuts';
 import { LIBELLES_STATUTS } from '../statutsIncidents';
@@ -90,6 +91,10 @@ function FicheIncident({ id }) {
         <h2 id="titre-historique">Historique des statuts</h2>
         {/* Quand le statut change, React remonte ce composant et relit le journal du serveur. */}
         <HistoriqueStatuts key={incident.statut} incidentId={id} />
+      </section>
+      <section aria-labelledby="titre-commentaires">
+        <h2 id="titre-commentaires">Commentaires</h2>
+        <CommentairesIncident key={id} incidentId={id} />
       </section>
     </section>
   );

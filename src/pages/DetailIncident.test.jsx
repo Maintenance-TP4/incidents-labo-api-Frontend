@@ -22,6 +22,7 @@ function ouvrirFiche() {
 }
 
 beforeEach(() => {
+  vi.spyOn(api, 'listerCommentaires').mockResolvedValue([]);
   vi.spyOn(api, 'trouverIncident').mockResolvedValue(incident);
   vi.spyOn(api, 'trouverPoste').mockResolvedValue({ numero: '03', etat: 'FONCTIONNEL' });
 });

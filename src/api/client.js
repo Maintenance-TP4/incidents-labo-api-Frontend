@@ -67,6 +67,24 @@ export const api = {
     return reponse.blob();
   },
   trouverIncident: (id) => appel(`/incidents/${id}`),
+  listerCommentaires: async (id) => {
+    const commentaires = await appel(
+      `/incidents/${encodeURIComponent(id)}/commentaires`
+    );
+
+    if (commentaires === null) return [];
+
+    if (!Array.isArray(commentaires)) {
+      throw new Error('Le format des commentaires est invalide.');
+    }
+
+    return commentaires;
+  },
+  ajouterCommentaire: (id, donnees) =>
+    appel(`/incidents/${encodeURIComponent(id)}/commentaires`, {
+      method: 'POST',
+      body: JSON.stringify(donnees),
+    }),
   listerHistoriqueStatuts: async (id) => {
     const transitions = await appel(`/incidents/${encodeURIComponent(id)}/historique`);
     if (transitions === null) return [];
