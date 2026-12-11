@@ -40,7 +40,7 @@ export default function ListeIncidents() {
         if (actif) setErreur(e.message);
       }
     }
-    charger();
+    void charger();
     return () => { actif = false; };
   }, []);
 
