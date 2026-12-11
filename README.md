@@ -346,6 +346,10 @@ font échouer le pipeline.
 Les paquets Alpine sont mis à jour lors de la construction
 de l'image Docker afin d'appliquer les correctifs disponibles.
 
+Les dépendances GitHub Actions sont référencées par leur SHA
+de commit complet afin de garantir l'utilisation d'une révision
+précise des actions externes.
+
 ## GitHub Container Registry
 
 Image du frontend :
@@ -368,6 +372,10 @@ docker pull ghcr.io/maintenance-tp4/incidents-labo-api-frontend:v1.0.0
 
 Une authentification est nécessaire tant que l'image est privée.
 
+À partir de la version 1.1.0, le pipeline est configuré pour
+construire et analyser les images AMD64 et ARM64 séparément,
+puis publier un manifeste multi-architecture sur GHCR.
+
 [Packages de l'organisation](https://github.com/orgs/Maintenance-TP4/packages)
 
 ## Releases GitHub
@@ -383,16 +391,111 @@ l'intégration et la validation des fonctionnalités de l'équipe.
 
 ## Déploiement Kubernetes
 
-Le frontend est destiné à être déployé sur Azure Kubernetes
-Service avec Helm.
+Le frontend est conçu pour être déployé sur Azure Kubernetes
+Service (AKS) avec Helm.
+
+### Architecture
+
+- Deployment : deux réplicas frontend.
+- Service : ClusterIP sur le port 80.
+- ConfigMap : configuration du serveur Nginx.
+- Secret : authentification au registre privé GHCR.
+- Ingress : accès à l'application depuis un navigateur.
+- Images Docker compatibles AMD64 et ARM64.
 
 L'Ingress assure le routage :
 
 - `/` vers le frontend.
-- `/api` vers le backend.
+- `/api` vers le Service `labfix-backend` sur le port 8080.
 
-Les instructions détaillées de déploiement seront ajoutées
-après la validation des manifestes Kubernetes et du chart Helm.
+### Structure des fichiers
+
+- `k8s/` : manifestes Kubernetes.
+- `helm/labfix-frontend/Chart.yaml` : métadonnées du chart.
+- `helm/labfix-frontend/values.yaml` : paramètres du déploiement.
+- `helm/labfix-frontend/templates/` : modèles Kubernetes.
+- `helm/labfix-frontend/files/nginx.conf` : configuration Nginx.
+
+### Prérequis
+
+- Un cluster Azure AKS opérationnel.
+- kubectl configuré pour accéder au cluster.
+- Helm installé.
+- Un contrôleur Ingress configuré avec la classe nginx.
+- Le backend LabFix déployé dans le même namespace.
+- Le Secret `ghcr-secret` présent dans ce namespace.
+- L'image Docker v1.1.0 publiée sur GHCR.
+
+Le fichier `k8s/secret.example.yaml` est fourni uniquement
+à titre d'exemple. Il ne contient aucun identifiant réel
+et ne doit pas être appliqué directement.
+
+### Validation du chart
+
+```bash
+helm lint helm/labfix-frontend
+
+helm template labfix-frontend helm/labfix-frontend \
+  --namespace 6176721
+```
+
+### Installation ou mise à jour
+
+Après la publication de l'image Docker et le déploiement
+du backend, exécuter :
+
+```bash
+kubectl get secret ghcr-secret -n 6176721
+kubectl get service labfix-backend -n 6176721
+
+helm upgrade --install labfix-frontend helm/labfix-frontend \
+  --namespace 6176721 \
+  --set image.tag=v1.1.0 \
+  --wait --timeout 5m
+```
+
+Le namespace 6176721 correspond à l'environnement AKS
+utilisé pour le projet.
+
+### Vérification du déploiement
+
+```bash
+kubectl get pods,services,ingress -n 6176721
+
+kubectl rollout status deployment/labfix-frontend \
+  -n 6176721
+
+helm list -n 6176721
+```
+
+L'adresse publique du contrôleur Ingress peut être obtenue
+avec la commande :
+
+```bash
+kubectl get services -n ingress-nginx
+```
+
+Cette adresse permet d'accéder au frontend depuis un navigateur
+une fois le déploiement opérationnel.
+
+### Retour à une version précédente
+
+```bash
+helm history labfix-frontend -n 6176721
+
+helm rollback labfix-frontend NUMERO_REVISION \
+  -n 6176721
+```
+
+Remplacer NUMERO_REVISION par la révision souhaitée.
+
+### État de validation
+
+Les manifestes Kubernetes et le chart Helm ont été générés
+et validés localement avec Helm lint et Helm template.
+
+La validation finale du déploiement sur Azure AKS et les tests
+d'intégration frontend/backend restent à effectuer.
 
 ## Gestion des branches
 

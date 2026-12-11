@@ -57,8 +57,8 @@ describe('Client API', () => {
   });
 
   it('lit les transitions de cet incident, de la plus récente à la plus ancienne', async () => {
-    const affectation = { ancienStatut: 'OUVERT', nouveauStatut: 'ASSIGNE', dateChangement: '2026-12-10T12:00:00Z' };
-    const resolution = { ancienStatut: 'EN_COURS', nouveauStatut: 'RESOLU', dateChangement: '2026-12-10T16:00:00Z' };
+    const affectation = { ancienStatut: 'OUVERT', nouveauStatut: 'ASSIGNE', dateModification: '2026-12-10T12:00:00Z' };
+    const resolution = { ancienStatut: 'EN_COURS', nouveauStatut: 'RESOLU', dateModification: '2026-12-10T16:00:00Z' };
     fetchSimule.mockResolvedValue(reponseJson([affectation, resolution]));
 
     expect(await api.listerHistoriqueStatuts(42)).toEqual([resolution, affectation]);
@@ -72,9 +72,21 @@ describe('Client API', () => {
     expect(await api.listerHistoriqueStatuts(42)).toEqual([]);
   });
 
+  it('accepte le format historique retourne par le backend Spring Boot', async () => {
+    const transition = {
+      ancienStatut: null,
+      nouveauStatut: 'OUVERT',
+      dateModification: '2026-12-09T04:20:04.216865766',
+    };
+
+    fetchSimule.mockResolvedValue(reponseJson([transition]));
+
+    expect(await api.listerHistoriqueStatuts(1)).toEqual([transition]);
+  });
+
   it('signale une transition dont la date est illisible', async () => {
     fetchSimule.mockResolvedValue(reponseJson([
-      { ancienStatut: 'OUVERT', nouveauStatut: 'ASSIGNE', dateChangement: 'inconnue' },
+      { ancienStatut: 'OUVERT', nouveauStatut: 'ASSIGNE', dateModification: 'inconnue' },
     ]));
     await expect(api.listerHistoriqueStatuts(42)).rejects.toThrow('format');
   });

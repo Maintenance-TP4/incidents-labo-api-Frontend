@@ -31,7 +31,7 @@ function FicheIncident({ id }) {
         if (actif) setErreur(e.message);
       }
     }
-    charger();
+    void charger();
     return () => { actif = false; };
   }, [id]);
 

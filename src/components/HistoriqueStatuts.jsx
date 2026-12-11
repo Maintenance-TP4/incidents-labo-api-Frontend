@@ -31,9 +31,9 @@ export default function HistoriqueStatuts({ incidentId }) {
           </tr>
         </thead>
         <tbody>
-          {transitions.map(({ id, ancienStatut, nouveauStatut, dateChangement }, index) => (
-            <tr key={id ?? `${dateChangement}-${index}`}>
-              <td><time dateTime={dateChangement}>{new Date(dateChangement).toLocaleString('fr-CA')}</time></td>
+          {transitions.map(({ id, ancienStatut, nouveauStatut, dateModification }, index) => (
+            <tr key={id ?? `${dateModification}-${index}`}>
+              <td><time dateTime={dateModification}>{new Date(dateModification).toLocaleString('fr-CA')}</time></td>
               <td>{LIBELLES_STATUTS[ancienStatut] ?? ancienStatut ?? '—'}</td>
               <td>{LIBELLES_STATUTS[nouveauStatut] ?? nouveauStatut}</td>
             </tr>

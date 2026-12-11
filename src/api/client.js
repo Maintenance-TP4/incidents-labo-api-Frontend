@@ -41,8 +41,8 @@ function transitionValide(transition) {
   return transition != null
     && (transition.ancienStatut === null || typeof transition.ancienStatut === 'string')
     && typeof transition.nouveauStatut === 'string'
-    && typeof transition.dateChangement === 'string'
-    && Number.isFinite(Date.parse(transition.dateChangement));
+    && typeof transition.dateModification === 'string'
+    && Number.isFinite(Date.parse(transition.dateModification));
 }
 
 export const api = {
@@ -91,7 +91,7 @@ export const api = {
     if (!Array.isArray(transitions) || !transitions.every(transitionValide)) {
       throw new Error('Le format des changements de statut reçus est invalide.');
     }
-    return transitions.toSorted((a, b) => Date.parse(b.dateChangement) - Date.parse(a.dateChangement));
+    return transitions.toSorted((a, b) => Date.parse(b.dateModification) - Date.parse(a.dateModification));
   },
   creerIncident: (donnees) =>
     appel('/incidents', { method: 'POST', body: JSON.stringify(donnees) }),
