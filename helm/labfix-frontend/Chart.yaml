@@ -1,0 +1,6 @@
+apiVersion: v2
+name: labfix-frontend
+description: Chart Helm du frontend LabFix
+type: application
+version: 0.1.0
+appVersion: "1.1.0"
