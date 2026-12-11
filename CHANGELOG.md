@@ -5,9 +5,9 @@ sont documentées dans ce fichier.
 
 Le projet respecte le versionnage sémantique (SemVer).
 
-## [Non publié]
+## [1.1.0]
 
-Changements intégrés au frontend sur `develop`, prévus pour la version 1.1.0.
+Version préparée pour la livraison finale de LabFix.
 
 ### Ajouts
 
@@ -19,6 +19,13 @@ Changements intégrés au frontend sur `develop`, prévus pour la version 1.1.0.
 - Téléchargement de tous les incidents ou des résultats filtrés via l'API backend.
 - Exportation des en-têtes CSV lorsque la liste filtrée est vide.
 - Ajout de tests automatisés pour le filtrage et l'export CSV.
+- Affichage de l'historique des changements de statut des incidents.
+- Affichage des commentaires de suivi des incidents.
+- Ajout de commentaires horodatés sur les incidents.
+- Ajout de tests automatisés pour l'historique et les commentaires.
+- Ajout des manifestes Kubernetes : Deployment, Service, ConfigMap,
+  Secret (exemple) et Ingress.
+- Ajout du chart Helm pour le déploiement du frontend.
 
 ### Modifications
 
@@ -30,7 +37,12 @@ Changements intégrés au frontend sur `develop`, prévus pour la version 1.1.0.
   validation des plages de dates pour l'export.
 - Réintégration des améliorations de tests et du versionnage de la release v1.0.0
   dans develop.
-- Passage de 32 à 55 tests automatisés réussis par rapport au socle v1.0.0.
+- Passage de 32 à 73 tests automatisés réussis par rapport au socle v1.0.0.
+- Adaptation du pipeline Docker aux architectures AMD64 et ARM64.
+- Configuration de la publication des images multi-architecture sur GHCR.
+- Sécurisation des dépendances GitHub Actions par SHA complet.
+- Configuration du routage frontend et backend par Ingress.
+- Configuration de deux réplicas frontend.
 - Couverture globale des lignes de 74,38 % lors de la validation de l'export CSV.
 - Mise à jour de la documentation du filtrage, de l'export CSV et du pipeline CI/CD.
 
