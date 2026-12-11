@@ -26,6 +26,10 @@ Projet réalisé dans le cadre du cours 420-515 — Maintenance logiciel.
 - Nginx
 - Trivy
 - GitHub Container Registry (GHCR)
+- Kubernetes
+- Helm 4
+- Azure Kubernetes Service (AKS)
+- OpenID Connect (OIDC)
 
 ## Architecture
 
@@ -40,7 +44,7 @@ En développement, Vite redirige les requêtes `/api`
 vers le backend sur le port 8080.
 
 En production, Nginx sert les fichiers statiques du frontend.
-L'Ingress Kubernetes doit assurer le routage des requêtes API
+L'Ingress Kubernetes assure le routage des requêtes API
 vers le service backend.
 
 ## Fonctionnalités
@@ -56,9 +60,11 @@ vers le service backend.
 - Signalement d'un incident.
 - Consultation du détail d'un incident.
 - Suivi et changement du statut d'un incident.
+- Consultation de l'historique des changements de statut.
+- Consultation et ajout de commentaires horodatés.
 
-Le filtrage avancé et l'export CSV sont intégrés au frontend sur `develop`
-et sont destinés à la version 1.1.0. Leur utilisation nécessite une version
+Le filtrage avancé et l'export CSV sont intégrés
+dans la version 1.1.0 du frontend sur `main`. Leur utilisation nécessite une version
 compatible du backend. La version stable publiée v1.0.0 correspond au socle
 frontend, avant l'ajout de ces deux fonctionnalités avancées.
 
@@ -110,6 +116,29 @@ Exemples de requêtes vers le backend :
 GET /api/incidents/export
 GET /api/incidents/export?priorite=HAUTE
 ```
+
+### Historique des statuts et commentaires
+
+La fiche `/incidents/:id` permet de consulter les
+changements de statut et les commentaires de suivi.
+
+L'historique affiche l'ancien statut, le nouveau statut
+et la date de modification fournie par le backend.
+
+Les commentaires contiennent un auteur, un contenu
+et une date de création.
+
+Endpoints utilisés :
+
+```http
+GET /api/incidents/{id}/historique
+GET /api/incidents/{id}/commentaires
+POST /api/incidents/{id}/commentaires
+```
+
+Le contrat de l'historique utilise le champ
+`dateModification`. Les transitions sans identifiant
+sont également prises en charge.
 
 ## Identité visuelle
 
@@ -257,6 +286,20 @@ Oxlint : 0 erreur et 0 avertissement. Compilation : réussie.
 Ces mesures représentent un état de référence du projet en développement,
 et non une garantie de couverture pour les versions futures.
 
+### Validation finale de la version 1.1.0
+
+Résultats obtenus le 10 décembre 2026 :
+
+- 75 tests automatisés réussis.
+- 12 fichiers de tests.
+- Validation du contrat de l'historique des statuts.
+- Validation de l'affichage des transitions sans identifiant.
+- Validation des commentaires de suivi.
+- Validation Oxlint et compilation réussies.
+
+Les résultats précédents de 55 tests sont conservés
+comme référence historique de l'export CSV.
+
 ## Compilation
 
 ```bash
@@ -311,6 +354,9 @@ Le pipeline effectue les opérations suivantes :
 11. Vérification du fonctionnement du conteneur Nginx.
 12. Publication de l'image sur GHCR selon la branche ou le tag.
 13. Création automatique d'une release lors d'un tag de version.
+14. Authentification Azure avec OIDC lors d'un push sur main.
+15. Déploiement automatique sur AKS avec Helm.
+16. Vérification du rollout Kubernetes.
 
 Le workflow se déclenche sur les branches `main`, `develop`, `feature/*`,
 `release/*` et `hotfix/*`, sur les Pull Requests ciblant `main` ou `develop`,
@@ -386,8 +432,8 @@ et ajouté l'archive compilée `labfix-frontend.zip`.
 
 [Releases du frontend](https://github.com/Maintenance-TP4/incidents-labo-api-Frontend/releases)
 
-La version v1.1.0 est en préparation. Sa publication intervient après
-l'intégration et la validation des fonctionnalités de l'équipe.
+La version 1.1.0 est intégrée dans main et déployée sur Azure AKS.
+La publication officielle du tag v1.1.0 est effectuée séparément.
 
 ## Déploiement Kubernetes
 
@@ -424,7 +470,7 @@ L'Ingress assure le routage :
 - Un contrôleur Ingress configuré avec la classe nginx.
 - Le backend LabFix déployé dans le même namespace.
 - Le Secret `ghcr-secret` présent dans ce namespace.
-- L'image Docker v1.1.0 publiée sur GHCR.
+- Une image Docker publiée sur GHCR, identifiée par son SHA ou son tag de version.
 
 Le fichier `k8s/secret.example.yaml` est fourni uniquement
 à titre d'exemple. Il ne contient aucun identifiant réel
@@ -494,8 +540,84 @@ Remplacer NUMERO_REVISION par la révision souhaitée.
 Les manifestes Kubernetes et le chart Helm ont été générés
 et validés localement avec Helm lint et Helm template.
 
-La validation finale du déploiement sur Azure AKS et les tests
-d'intégration frontend/backend restent à effectuer.
+Le déploiement sur Azure AKS a été validé le 11 décembre 2026.
+
+- Deux réplicas frontend disponibles.
+- Accès public HTTP 200 OK.
+- Communication avec le backend via Ingress.
+- Historique des statuts fonctionnel.
+- Ajout de commentaires fonctionnel.
+- Déploiement continu GitHub Actions réussi.
+- Révision Helm 3 lors de la validation du CD.
+
+[Pipeline de validation](https://github.com/Maintenance-TP4/incidents-labo-api-Frontend/actions/runs/48720410107)
+
+### Déploiement continu automatisé
+
+Le job `deploy` du workflow `.github/workflows/ci.yml`
+s'exécute après la publication des images sur GHCR,
+uniquement lors d'un push sur `main`.
+
+Le déploiement utilise une identité managée Azure
+et une fédération OpenID Connect (OIDC).
+
+Les identifiants sont configurés dans les secrets
+GitHub Actions :
+
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+- `AZURE_SUBSCRIPTION_ID`
+
+Aucun mot de passe Azure permanent n'est nécessaire.
+
+Le pipeline automatise les opérations suivantes :
+
+1. Installation de Helm et kubectl.
+2. Validation du chart Helm.
+3. Authentification auprès d'Azure avec OIDC.
+4. Récupération du contexte Kubernetes.
+5. Déploiement de l'image identifiée par `sha-<commit>`.
+6. Vérification du rollout Kubernetes.
+
+L'option `--rollback-on-failure` permet de revenir
+à la révision précédente en cas d'échec Helm.
+
+Le cluster AKS doit être démarré pour permettre
+le déploiement automatique.
+
+### Environnement de démonstration
+
+- Cluster : `aks-6176721`.
+- Groupe de ressources : `rg-6176721`.
+- Namespace : `6176721`.
+- Architecture du nœud : ARM64.
+- Contrôleur Ingress : NGINX.
+- Application : http://4.172.125.41/
+- API : http://4.172.125.41/api/incidents
+
+L'adresse publique correspond à l'environnement
+validé le 11 décembre 2026. Elle peut changer
+si l'infrastructure Azure est recréée.
+
+Vérification :
+
+```bash
+helm list -n 6176721
+kubectl get deployments -n 6176721
+curl -I http://4.172.125.41/
+curl -fsS http://4.172.125.41/api/incidents
+```
+
+Les données du backend sont conservées en mémoire.
+Un redémarrage du backend réinitialise les incidents
+modifiés et les commentaires ajoutés.
+
+### Références pédagogiques
+
+- [Semaine 11 — Kubernetes](https://github.com/cegepmv/420-515/blob/main/content/semaine-11/kubernetes-fondamentaux/index.md)
+- [Semaine 11 — Azure AKS](https://github.com/cegepmv/420-515/blob/main/content/semaine-11/azure-kubernetes-service/index.md)
+- [Semaine 12 — Helm et déploiement continu](https://github.com/cegepmv/420-515/blob/main/content/semaine-12/helm-deploiement-continu/index.md)
+
 
 ## Gestion des branches
 

@@ -26,6 +26,9 @@ Version préparée pour la livraison finale de LabFix.
 - Ajout des manifestes Kubernetes : Deployment, Service, ConfigMap,
   Secret (exemple) et Ingress.
 - Ajout du chart Helm pour le déploiement du frontend.
+- Ajout du déploiement continu sur Azure AKS.
+- Authentification Azure avec OIDC et une identité managée.
+- Vérification automatique du rollout Kubernetes.
 
 ### Modifications
 
@@ -37,7 +40,7 @@ Version préparée pour la livraison finale de LabFix.
   validation des plages de dates pour l'export.
 - Réintégration des améliorations de tests et du versionnage de la release v1.0.0
   dans develop.
-- Passage de 32 à 73 tests automatisés réussis par rapport au socle v1.0.0.
+- Passage de 32 à 75 tests automatisés réussis par rapport au socle v1.0.0.
 - Adaptation du pipeline Docker aux architectures AMD64 et ARM64.
 - Configuration de la publication des images multi-architecture sur GHCR.
 - Sécurisation des dépendances GitHub Actions par SHA complet.
@@ -45,6 +48,15 @@ Version préparée pour la livraison finale de LabFix.
 - Configuration de deux réplicas frontend.
 - Couverture globale des lignes de 74,38 % lors de la validation de l'export CSV.
 - Mise à jour de la documentation du filtrage, de l'export CSV et du pipeline CI/CD.
+
+- Validation du déploiement Azure AKS et du pipeline CD.
+- Mise à jour de la documentation finale.
+
+### Corrections
+
+- Alignement du contrat API de l'historique sur le champ `dateModification`.
+- Prise en charge des transitions historiques sans identifiant.
+- Correction des appels asynchrones dans les effets React.
 
 ## [1.0.0] - 2026-12-09
 
