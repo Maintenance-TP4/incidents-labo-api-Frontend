@@ -2,12 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import Chargement, { MessageErreur } from '../components/EtatsAffichage';
+import { LIBELLES_STATUTS } from '../statutsIncidents';
 import './listes.css';
 import { FILTRES_INITIAUX, parametresFiltres, periodeInvalide } from './filtresIncidents';
 
-const LIBELLES_STATUTS = {
-  OUVERT: 'Ouvert', ASSIGNE: 'Assigné', EN_COURS: 'En cours', RESOLU: 'Résolu', FERME: 'Fermé',
-};
 const LIBELLES_PRIORITES = { HAUTE: 'Haute', MOYENNE: 'Moyenne', BASSE: 'Basse' };
 
 export default function ListeIncidents() {
