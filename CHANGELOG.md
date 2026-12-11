@@ -5,6 +5,30 @@ sont documentées dans ce fichier.
 
 Le projet respecte le versionnage sémantique (SemVer).
 
+## [1.2.0]
+
+### Ajouts
+
+- Affichage des statistiques des incidents dans la page des postes.
+- Affichage du nombre d'incidents ouverts.
+- Affichage du temps moyen de résolution.
+- Affichage du poste le plus signalé.
+- Ajout de sept tests du client API.
+- Ajout de cinq tests d'intégration React.
+
+### Modifications
+
+- Réutilisation des composants visuels existants de LabFix.
+- Chargement indépendant des statistiques et de l'inventaire.
+- Gestion des erreurs et des statistiques indisponibles.
+- Passage de 75 à 87 tests automatisés réussis localement.
+- Couverture globale des lignes de 88,81 %.
+- Actualisation du chart Helm et des références GHCR.
+- Mise à jour de la documentation.
+
+Version mineure SemVer : ajout d'une fonctionnalité compatible
+avec les fonctionnalités existantes.
+
 ## [1.1.0]
 
 Version préparée pour la livraison finale de LabFix.
