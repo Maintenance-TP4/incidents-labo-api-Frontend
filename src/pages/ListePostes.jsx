@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import Chargement, { MessageErreur } from '../components/EtatsAffichage';
+import StatistiquesLocal from '../components/StatistiquesLocal';
 import './listes.css';
 
 export default function ListePostes() {
@@ -45,6 +46,7 @@ function PostesDuLocal({ localId }) {
             <div className="indicateur-liste indicateur-liste--succes"><span>Fonctionnels</span><strong>{postes.filter((p) => p.etat === 'FONCTIONNEL').length}</strong></div>
             <div className="indicateur-liste indicateur-liste--danger"><span>Hors service</span><strong>{postes.filter((p) => p.etat === 'HORS_SERVICE').length}</strong></div>
           </div>
+          <StatistiquesLocal localId={localId} postes={postes} />
           <div className="bandeau-liste"><h2>Inventaire des postes</h2></div>
           {postes.length === 0 && <p className="etat-info">Aucun poste enregistré pour ce local.</p>}
           <ul className="liste-cartes">
